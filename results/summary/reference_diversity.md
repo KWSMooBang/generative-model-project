@@ -3,7 +3,7 @@
 | experiment | scenario | ESS | reference diversity (10 resamples) | distinct per resample |
 |---|---|---|---|---|
 | ext_nav | goal_near_right | 49617 | 0.113 ± 0.005 | 198–200 of 200 |
-| ext_nav | goal_far_left | 19429 | 0.206 ± 0.010 | 198–200 of 200 |
+| ext_nav | goal_far_left | 19429 | 0.205 ± 0.010 | 198–200 of 200 |
 | ext_nav | goal_between | 1 | n/a (ESS too small) | |
 | ext_nav | goal_shifted | 40 | n/a (ESS too small) | |
 | ext_nav | goal_ood | 1 | n/a (ESS too small) | |

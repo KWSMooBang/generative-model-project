@@ -38,6 +38,7 @@ GPU가 필요한 명령은 `GPU=<번호>`로 장치를 고른다 (예: `make mni
 | `make sweep` | 목표 선택 bias vs 퍼짐 비율 (정확한 prior) | `results/summary/ext_spread_sweep.md`, `paper/figures/spread_sweep.png` | CPU 수 분 |
 | `make pilot` | 퍼짐 비율 파일럿 (비율 4 한 점) | `results/summary/pilot_spread.md` | CPU 20초 |
 | `make proposal` | 제안서 | `paper/proposal/proposal.pdf` | |
+| `make paper` | 결과 파일에서 표·그림 생성 후 보고서 컴파일 | `paper/tables/*.tex`, `paper/figures/fig_*.pdf`, `paper/main.pdf` | CPU 수 분 |
 
 참조 사후분포의 궤적 다양성: `python scripts/analysis/reference_diversity.py configs/ext_nav.yaml configs/ext_nav_unicycle.yaml`
 → `results/summary/reference_diversity.md`.

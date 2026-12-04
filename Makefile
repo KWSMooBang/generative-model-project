@@ -16,7 +16,7 @@ help:
 	@echo "make nav     extension: demos, 5 Diffusion Policies, guided sampling + sweeps (GPU=<index>)"
 	@echo "make nav-unicycle  the same with nonlinear unicycle dynamics (GPU=<index>)"
 	@echo "make proposal build paper/proposal/proposal.pdf (TEX=tectonic also works)"
-	@echo "make paper   build paper/main.pdf"
+	@echo "make paper   tables + figures from results, then paper/main.pdf (TEX=tectonic also works)"
 
 test:
 	$(PY) -m pytest -q
@@ -52,6 +52,9 @@ proposal:
 	cd paper/proposal && $(TEX) proposal.tex
 
 paper:
+	$(PY) scripts/analysis/reference_diversity.py configs/ext_nav.yaml configs/ext_nav_unicycle.yaml
+	$(PY) scripts/plot/paper_tables.py
+	$(PY) scripts/plot/paper_figures.py
 	cd paper && $(TEX) main.tex
 
 clean-results:

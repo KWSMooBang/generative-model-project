@@ -1,0 +1,14 @@
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{5}{c}{Linear integrator} & \multicolumn{3}{c}{Unicycle (nonlinear)} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-9}
+Method & Succ.\ in & Succ.\ out & Off-supp.\ out & Succ.\ noisy & Div.\,/\,ref. & Succ.\ in & Div.\,/\,ref. & Near share \\
+\midrule
+Unguided & .10{\scriptsize$\pm$.01} & .00{\scriptsize$\pm$.00} & .00{\scriptsize$\pm$.00} & .10{\scriptsize$\pm$.01} & -- & .08{\scriptsize$\pm$.01} & -- & .23{\scriptsize$\pm$.02} \\
+DPS & 1.00{\scriptsize$\pm$.00} & 1.00{\scriptsize$\pm$.00} & .67{\scriptsize$\pm$.00} & .12{\scriptsize$\pm$.01} & .87{\scriptsize$\pm$.05} & 1.00{\scriptsize$\pm$.00} & .23{\scriptsize$\pm$.01} & .93{\scriptsize$\pm$.01} \\
+$\Pi$GDM & .70{\scriptsize$\pm$.01} & .08{\scriptsize$\pm$.02} & .69{\scriptsize$\pm$.02} & .37{\scriptsize$\pm$.03} & 1.09{\scriptsize$\pm$.06} & .66{\scriptsize$\pm$.03} & 2.40{\scriptsize$\pm$.16} & .53{\scriptsize$\pm$.05} \\
+Projection & 1.00{\scriptsize$\pm$.00} & 1.00{\scriptsize$\pm$.00} & .67{\scriptsize$\pm$.00} & .12{\scriptsize$\pm$.01} & .87{\scriptsize$\pm$.05} & n/a & n/a & n/a \\
+\midrule
+Reference & .92 & .09$^\dagger$ & .67$^\dagger$ & -- & 1 & .91 & 1 & .61 \\
+\bottomrule
+\end{tabular}
