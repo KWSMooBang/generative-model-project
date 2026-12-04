@@ -1,0 +1,21 @@
+# TODO (extension stage, 12/10-12/15): the same question with a learned Diffusion Policy.
+# Analytic prior (the demo generator) vs learned policy separates approximation from learning error.
+experiment: ext_nav_policy
+status: todo
+
+task:
+  horizon: 16
+  dt: 0.1
+  goals: 4               # near and far goals
+  n_demos: 10000
+  dynamics: [linear_integrator, unicycle]
+measurements:
+  - {name: endpoint_x, select: [0], sigma_y: 0.3}
+  - {name: endpoint, select: [0, 1], sigma_y: [0.1, 0.6]}
+priors: [analytic, learned]
+methods:
+  - {name: dps}
+  - {name: pigdm}
+  - {name: projection}     # linear integrator only
+seeds: [0, 1, 2, 3, 4]
+metrics: [tv_modes, residual_mean, collision_rate]

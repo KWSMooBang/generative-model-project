@@ -1,0 +1,18 @@
+# TODO (reproduction stage, 12/3-12/9): MNIST inpainting and denoising with the three methods.
+# The lecture has no MNIST numbers, so this is a qualitative reproduction plus a bias measure:
+#   measurement residual ||y - A x||^2 averaged over test images vs (measured pixels) * sigma_y^2
+#   (holds only on average over generated observations, not for one fixed y;
+#    L15 prediction: DPS below it, projection at 0, PiGDM near it)
+experiment: repro_mnist
+status: todo
+
+prior: {type: learned, checkpoint: checkpoints/mnist_unet.pt, prediction: x0}
+tasks:
+  - {name: inpaint_top_half, operator: {type: mask_rows, keep_rows: [0, 13]}, sigma_y: 0.05}
+  - {name: denoise, operator: {type: identity}, sigma_y: 0.2}
+methods:
+  - {name: dps, zeta: [0.1, 1.0]}
+  - {name: pigdm}
+  - {name: projection}
+seeds: [0, 1, 2, 3, 4]
+metrics: [psnr, residual, diversity]

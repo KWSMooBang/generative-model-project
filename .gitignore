@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+
+# Data and checkpoints (re-created by scripts/)
+data/
+checkpoints/
+
+# Raw run outputs; only the per-experiment summaries are committed
+results/*
+!results/summary/
+results/summary/*
+!results/summary/.gitkeep
+!results/summary/*.md
+!results/summary/*.csv
+
+# LaTeX build files
+paper/**/*.aux
+paper/**/*.log
+paper/**/*.out
+paper/**/*.bbl
+paper/**/*.blg
+paper/**/*.fdb_latexmk
+paper/**/*.fls
+paper/**/*.synctex.gz
+
+# Course material (lecture slides): kept locally, not redistributed
+paper/Project Spec.pdf

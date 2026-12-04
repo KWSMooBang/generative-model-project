@@ -1,0 +1,94 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=1.6cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{10pt}
+
+\newcommand{\pigdm}{$\Pi$GDM}
+\newcommand{\head}[1]{\textbf{#1}\enspace}
+
+\begin{document}
+\begin{center}
+{\large\textbf{Training-Free Goal and Constraint Conditioning of
+Diffusion Policies via Posterior Sampling}}\\[4pt]
+Project Proposal \textperiodcentered{} Track B (Inverse Problems)
+\textperiodcentered{} Woosung Kim (2026-20892)
+\end{center}
+
+\head{Problem.}
+Posterior sampling enables a pretrained diffusion model to serve as a generative prior and generate samples consistent with given measurements or constraints without additional training.
+For example, in image restoration, posterior sampling can generate images consistent with observed pixels or degraded measurements while preserving the learned image distribution.
+Similarly, a Diffusion Policy learns a distribution of robot actions from demonstrations, which can serve as an action prior.
+By treating desired future states as measurements and robot forward dynamics as the forward operator, posterior sampling can guide action generation toward specified goals and constraints.
+This project investigates whether existing inverse problem solvers can enable training-free goal and constraint conditioning of pretrained Diffusion Policies.
+
+\textbf{Method to reproduce.}
+\begin{itemize}[
+    topsep=4pt,
+    partopsep=0pt,
+    itemsep=5pt,
+    parsep=0pt,
+    before=\setlength{\parskip}{0pt}
+]
+    \item \textit{\textbf{Lecture 15, Fig.~1.}}
+    Reproduce diffusion posterior sampling (DPS), \pigdm{}, and range--null-space projection on a 2-D Gaussian mixture with an exact prior score and a horizontal-coordinate measurement ($y=1.5$, $\sigma_y=0.3$).
+    Compare upper-mode probabilities and sample distributions against the analytical posterior.\\[4pt]
+    {\renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}lcccc@{}}
+    \textbf{Upper-mode mass} &
+    \textbf{Exact} &
+    \textbf{DPS} &
+    \textbf{\pigdm{}} &
+    \textbf{Projection} \\
+    Lecture target & 42\% & 18\% & 41\% & 47\%
+    \end{tabular}}
+
+    \item \textit{\textbf{MNIST.}}
+    Train a small diffusion denoiser on clean digits and compare the three inverse problem solvers for bottom-half inpainting and Gaussian denoising in terms of reconstruction quality, sample diversity, and measurement consistency.
+    For noisy measurements, report the normalized squared residual $\|y-H\hat{x}\|^2/(m\sigma_y^2)$, where $m$ is the number of observed pixels.
+\end{itemize}
+
+\head{Extension.}
+Reformulate goal-conditioned robot action generation as an inverse problem, where an action chunk $A$ is the unknown variable, robot forward dynamics $F$ is the forward operator, and a desired future state $y$ is the measurement:
+\[
+p(A\mid o,y)
+\propto p_\theta(A\mid o)\,p(y\mid A,o)
+\propto p_\theta(A\mid o)
+\exp\left(-\frac{\|y-M(F(o,A))\|^2}{2\sigma_y^2}\right),
+\]
+where $p_\theta(A\mid o)$ is the pretrained Diffusion Policy and $M$ selects the constrained state components.
+Train a small temporal-CNN Diffusion Policy (Chi et al., 2023) on approximately 10,000 synthetic demonstrations of a 2-D reaching task with 16-step action chunks, without explicit goal conditioning.
+Freeze the policy and apply DPS, \pigdm{}, and projection during denoising to satisfy externally specified endpoint, partial-state, and waypoint constraints.
+Use a linear integrator as the primary environment and optionally evaluate nonlinear unicycle dynamics.
+
+\head{Hypothesis and expected result.}
+We hypothesize that posterior sampling improves goal-reaching success and constraint satisfaction over unguided sampling without policy retraining, for goals within or near the learned action distribution.
+We further investigate whether the three solvers differ in action diversity, robustness to noisy measurements, and goal-selection bias under ambiguous constraints.
+
+\head{Baselines and evaluation.}
+Compare unguided Diffusion Policy, DPS, \pigdm{}, and projection.
+Report goal-reaching success rate, endpoint error, constraint satisfaction rate, trajectory diversity, and inference cost.
+Evaluate different goal positions, measurement noise levels, and denoising steps.
+For ambiguous goals, compare generated goal frequencies against reference posterior probabilities estimated by importance sampling from both the demonstration generator and the learned policy.
+Analyze the effect of guidance weights on goal-reaching performance, constraint satisfaction, and action diversity.
+
+\head{Compute.}
+Run analytical Gaussian-mixture experiments on CPU.
+Budget approximately 10 GPU-hours on one RTX 4090:
+2 for MNIST training and sampling, 2 for policy training,
+3 for guided sampling and ablations, and 3 in reserve.
+
+\head{Risks and fallback.}
+Posterior guidance may fail for goals far outside the learned action distribution or under inaccurate nonlinear dynamics.
+If necessary, restrict experiments to linear dynamics and feasible endpoint constraints.
+
+\head{AI use.}
+ChatGPT assisted with proposal review, mathematical formulation, and prose revision.
+
+\end{document}

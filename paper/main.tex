@@ -1,0 +1,37 @@
+\documentclass{article}
+% NeurIPS style: put neurips_20xx.sty in this folder and uncomment the next line.
+% \usepackage[preprint]{neurips_2025}
+\usepackage{amsmath,amssymb,graphicx,booktabs}
+
+\title{Goal Selection Bias of Training-Free Posterior Sampling in Diffusion Policies}
+\author{TODO}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+% TODO: 4-5 sentences: problem, reproduction result, extension question, finding.
+\end{abstract}
+
+\section{Introduction}
+% Training-free posterior sampling turns a trained diffusion model into a prior for any measurement.
+% Question: when the prior is a Diffusion Policy, do these samplers pick goals in the right proportions?
+
+\section{Background: three approximations (L15)}
+% Posterior score = prior score + measurement term; p(x | x_t) replaced by a point (DPS),
+% a Gaussian (PiGDM) or a hard constraint (projection).
+
+\section{Reproduction}
+% L15 Fig. 1 (exact prior score): upper-mode mass vs lecture numbers; MNIST: residual calibration.
+% \begin{figure}[t]\centering\includegraphics[width=\linewidth]{figures/fig1_repro.pdf}
+% \caption{TODO}\end{figure}
+
+\section{Extension: a Diffusion Policy as the prior}
+% Task, dynamics as forward operator, hypothesis, exact posterior by importance sampling.
+
+\section{Experiments}
+% Spread-ratio sweep (analytic prior), learned policy, ablations, 5 seeds, what failed and why.
+
+\section{Conclusion and limitations}
+
+\end{document}

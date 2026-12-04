@@ -1,0 +1,29 @@
+# Pilot for the extension hypothesis (exact prior score, so only approximation error).
+# Two goals both explain the measurement y = 1.5 on the horizontal axis, but differ 4x in how
+# spread out they are there (x-std 0.15 vs 0.6). The exact posterior favors the tighter goal.
+experiment: pilot_spread
+
+prior:
+  type: gmm
+  weights: [0.25, 0.3, 0.25, 0.2]               # upper-left, upper-right (tight), lower-left, lower-right (wide)
+  means: [[-2.0, 1.5], [1.5, 1.5], [-2.0, -1.5], [1.5, -1.5]]
+  stds: [[0.5, 0.5], [0.15, 0.5], [0.5, 0.5], [0.6, 0.5]]
+
+named_modes: {tight: 1, wide: 3}
+
+operator: {type: select, keep: [0]}
+measurement: {y: [1.5], sigma_y: 0.3}
+
+sampler: {n_samples: 2000, n_steps: 200}
+exact: {n_samples: 200000, seed: 12345}
+seeds: [0, 1, 2, 3, 4]
+save_samples: false
+
+methods:
+  - {name: dps, zeta: 0.005}
+  - {name: dps, zeta: 0.02}
+  - {name: dps, zeta: 0.05}
+  - {name: dps, zeta: 0.2}
+  - {name: dps, zeta: 1.0}
+  - {name: pigdm}
+  - {name: projection}

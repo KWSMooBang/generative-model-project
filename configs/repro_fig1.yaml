@@ -1,0 +1,39 @@
+# L15 slide 19, Fig. 1: mixture prior, only the horizontal coordinate is measured,
+# y = 1.5, noise std 0.3, exact prior score.
+# Lecture numbers (upper mode): exact 42%, DPS 18%, PiGDM 41%, projection 47%.
+#
+# PLACEHOLDER: the mixture parameters, the DPS step size and the step count are not in the
+# slides. The values below only make the exact upper-mode mass 42% by construction
+# (0.21 / (0.21 + 0.29)). Replace them with the instructor's settings when we get them.
+experiment: repro_fig1
+
+prior:
+  type: gmm
+  weights: [0.25, 0.21, 0.25, 0.29]          # upper-left, upper-right, lower-left, lower-right
+  means: [[-2.0, 2.0], [2.0, 2.0], [-2.0, -2.0], [2.0, -2.0]]
+  stds: [[0.6, 0.6], [0.6, 0.6], [0.6, 0.6], [0.6, 0.6]]
+
+named_modes: {upper: 1, lower: 3}
+
+operator: {type: select, keep: [0]}
+measurement: {y: [1.5], sigma_y: 0.3}
+
+sampler: {n_samples: 2000, n_steps: 200}
+exact: {n_samples: 200000, seed: 12345}
+seeds: [0, 1, 2, 3, 4]
+save_samples: true
+
+methods:
+  - {name: dps, zeta: 0.01}
+  - {name: dps, zeta: 0.1}
+  - {name: dps, zeta: 1.0}
+  - {name: pigdm}
+  - {name: projection}
+
+target:            # lecture numbers, shown next to ours in results/summary/repro_fig1.md
+  upper: {exact: 0.42, dps: 0.18, pigdm: 0.41, projection: 0.47}
+
+plot:
+  panels: [exact, dps_zeta0.1, pigdm, projection]
+  seed: 0
+  label_mode: upper

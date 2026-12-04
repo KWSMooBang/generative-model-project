@@ -1,0 +1,24 @@
+# TODO (extension stage): the extension hypothesis on analytic priors (pure approximation error).
+# Hypothesis: when goals differ in how spread out they are in measurement space, PiGDM and projection
+# over-select the more spread goal, with an error that grows with the spread ratio; DPS matches the exact
+# proportions only with a step size re-tuned for each ratio (its bias changes sign with zeta, see pilot_spread).
+# Reject if PiGDM/projection error stays within seed noise for ratios 1..6, or if one fixed zeta keeps
+# DPS within 0.03 at every ratio.
+experiment: ext_spread_sweep
+status: todo
+
+base_prior:          # two goals that both explain the measurement, plus two distractors
+  weights: [0.25, 0.3, 0.25, 0.2]
+  means: [[-2.0, 1.5], [1.5, 1.5], [-2.0, -1.5], [1.5, -1.5]]
+  stds: [[0.5, 0.5], [0.3, 0.5], [0.5, 0.5], [0.3, 0.5]]
+sweep:
+  spread_ratio: [1, 1.5, 2, 3, 4, 6]   # x-std of the lower-right goal / x-std of the upper-right goal
+operators:
+  - {type: select, keep: [0]}          # linear
+  - {type: polar_x}                    # nonlinear 2-D map h(theta, d) = d * sin(theta), as in the pilot
+measurement: {y: [1.5], sigma_y: 0.3}
+methods:
+  - {name: dps, zeta_tuned_on: held_out_settings}
+  - {name: pigdm}
+  - {name: projection}
+seeds: [0, 1, 2, 3, 4]

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "invdp"
+version = "0.1.0"
+description = "Training-free posterior sampling (DPS, PiGDM, projection) for images and diffusion policies"
+requires-python = ">=3.10"
+# Install PyTorch for your CUDA version first (https://pytorch.org); it is listed here without a pin.
+dependencies = ["torch>=2.2", "numpy", "matplotlib", "pyyaml"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+mnist = ["torchvision"]
+
+[tool.setuptools.packages.find]
+include = ["invdp*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
