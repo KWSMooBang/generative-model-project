@@ -5,15 +5,16 @@ RUN = CUDA_VISIBLE_DEVICES=$(GPU) $(PY)
 TEX ?= latexmk -pdf
 export PYTHONPATH := $(CURDIR)
 
-.PHONY: help test fig1 pilot mnist sweep nav proposal paper clean-results
+.PHONY: help test fig1 pilot mnist sweep nav nav-unicycle proposal paper clean-results
 
 help:
 	@echo "make test    unit tests (CPU, seconds)"
 	@echo "make fig1    L15 Fig. 1 reproduction -> results/summary/repro_fig1.md, paper/figures/fig1_repro.pdf"
 	@echo "make pilot   extension pilot (exact prior, spread 0.15 vs 0.6) -> results/summary/pilot_spread.md"
 	@echo "make mnist   MNIST reproduction: classifier + denoiser training, samplers on inpainting/denoising (GPU=<index>)"
-	@echo "make sweep   extension: spread-ratio sweep on analytic priors (TODO)"
+	@echo "make sweep   goal-selection bias vs spread ratio, exact prior score (CPU)"
 	@echo "make nav     extension: demos, 5 Diffusion Policies, guided sampling + sweeps (GPU=<index>)"
+	@echo "make nav-unicycle  the same with nonlinear unicycle dynamics (GPU=<index>)"
 	@echo "make proposal build paper/proposal/proposal.pdf (TEX=tectonic also works)"
 	@echo "make paper   build paper/main.pdf"
 
@@ -40,7 +41,12 @@ nav:
 	$(RUN) scripts/run_nav.py configs/ext_nav.yaml
 
 sweep:
-	@echo "TODO: '$@' is not implemented yet (see configs/ext_spread_sweep.yaml)"; exit 1
+	$(PY) scripts/run_spread_sweep.py configs/ext_spread_sweep.yaml
+
+nav-unicycle:
+	$(PY) scripts/make_nav_demos.py configs/nav_task_unicycle.yaml
+	$(RUN) scripts/train_nav_policy.py configs/train_nav_unicycle.yaml
+	$(RUN) scripts/run_nav.py configs/ext_nav_unicycle.yaml
 
 proposal:
 	cd paper/proposal && $(TEX) proposal.tex

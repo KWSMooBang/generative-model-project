@@ -23,6 +23,7 @@ from invdp.exact import gmm_linear_posterior  # noqa: E402
 from invdp.methods import DPS, PiGDM, Projection, Unguided  # noqa: E402
 from invdp.nav import ReachTask  # noqa: E402
 from invdp.nets.temporal_cnn import TemporalCNN  # noqa: E402
+from invdp.operators import MatrixOperator  # noqa: E402
 from invdp.priors import LearnedPrior  # noqa: E402
 from invdp.sampler import sample  # noqa: E402
 from invdp.utils import (ROOT, combined_hash, file_hash, generator, git_commit, load_config, results_dir,  # noqa: E402
@@ -129,6 +130,10 @@ class Runner:
             sys.exit(f"results/{self.exp}/{'/'.join(parts)} was produced from other inputs; rerun --stage main")
         return d
 
+    def applicable(self, name, sc):
+        """Projection needs a pseudo-inverse, which nonlinear dynamics do not have."""
+        return not (name == "projection" and not self.op(sc).has_pinv)
+
     def scen(self, name):
         pool = self.cfg["scenarios"] + self.cfg["dps_tuning"]["scenarios"]
         return next(s for s in pool if s["name"] == name)
@@ -187,8 +192,15 @@ class Runner:
             gen_ref["latent_goal_freq"] = torch.zeros(len(self.task.goals), dtype=torch.float64).index_add_(0, demo["goal"], w).tolist()
             pol = [metrics(self.task, self.cfg, self.o, A, op, sc, y.expand(len(A), -1), sc["sigma_y"],
                            torch.softmax(logw(A), 0)) for A in policy_samples.values()]
-            gmm_post = gmm_linear_posterior(self.gmm(), op, y, sc["sigma_y"]).sample(r["n_gmm_fit"], generator(r["seed"] + 2))
-            gmm_ref = metrics(self.task, self.cfg, self.o, gmm_post, op, sc, y.expand(len(gmm_post), -1), sc["sigma_y"])
+            if isinstance(op, MatrixOperator):  # linear dynamics: closed-form posterior of the fitted mixture
+                gmm_post = gmm_linear_posterior(self.gmm(), op, y, sc["sigma_y"]).sample(r["n_gmm_fit"], generator(r["seed"] + 2))
+                gmm_ref = metrics(self.task, self.cfg, self.o, gmm_post, op, sc, y.expand(len(gmm_post), -1), sc["sigma_y"])
+                gmm_ref["kind"] = "closed_form"
+            else:  # nonlinear dynamics: importance sampling from the fitted mixture
+                A = self.gmm().sample(r["n_gmm_fit"], generator(r["seed"] + 2))
+                gmm_ref = metrics(self.task, self.cfg, self.o, A, op, sc, y.expand(len(A), -1), sc["sigma_y"],
+                                  torch.softmax(logw(A), 0))
+                gmm_ref["kind"] = "importance"
             out[sc["name"]] = {"generator_is": gen_ref, "policy_is": pol, "gmm_fit_exact": gmm_ref}
             print(f"[ref {sc['name']}] generator success {gen_ref['success']:.3f} ESS {gen_ref['ess']:.0f}; "
                   f"policy ESS {[round(p['ess']) for p in pol]}", flush=True)
@@ -202,7 +214,7 @@ class Runner:
             for seed in self.cfg["seeds"]:
                 prior = self.prior(kind, seed)
                 for sc in self.cfg["scenarios"]:
-                    for name in self.cfg["methods"]:
+                    for name in (n for n in self.cfg["methods"] if self.applicable(n, sc)):
                         m, A = self.run(prior, sc, make_method(name, sc["sigma_y"], zeta), seed)
                         m["zeta"] = zeta if name == "dps" else None
                         save_json(m, results_dir(self.exp, kind, sc["name"], name, f"seed_{seed}") / "metrics.json")
@@ -229,9 +241,11 @@ class Runner:
                             noise = torch.randn(self.cfg["n_samples"], len(sc["target"]), generator=generator(30_000 + seed),
                                                 dtype=torch.float64)
                             y_obs = target_of(sc) + v * noise
-                            runs = [(n, make_method(n, v, zeta), {"y_obs": y_obs, "sigma": v}) for n in self.cfg["methods"]]
+                            runs = [(n, make_method(n, v, zeta), {"y_obs": y_obs, "sigma": v}) for n in self.cfg["methods"]
+                                    if self.applicable(n, sc)]
                         elif sweep == "steps":
-                            runs = [(n, make_method(n, sc["sigma_y"], zeta), {"n_steps": v}) for n in self.cfg["methods"]]
+                            runs = [(n, make_method(n, sc["sigma_y"], zeta), {"n_steps": v}) for n in self.cfg["methods"]
+                                    if self.applicable(n, sc)]
                         for name, method, kw in runs:
                             m, _ = self.run(prior, sc, method, seed, **kw)
                             m["sweep_value"] = v
@@ -247,7 +261,7 @@ class Runner:
 
         scen = [s for s in self.cfg["scenarios"] if s["name"] in
                 ("goal_near_right", "goal_between", "goal_ood", "x_only_right", "waypoint_far_left")]
-        methods = self.cfg["methods"]
+        methods = [m for m in self.cfg["methods"] if any(k[1] == m for k in traj)]  # skipped methods have no panel
         fig, axes = plt.subplots(len(scen), len(methods), figsize=(2.2 * len(methods), 2.2 * len(scen)),
                                  sharex=True, sharey=True, squeeze=False)
         for i, sc in enumerate(scen):
@@ -273,7 +287,7 @@ class Runner:
         fig.tight_layout()
         out = ROOT / "paper" / "figures"
         out.mkdir(parents=True, exist_ok=True)
-        fig.savefig(out / "nav_trajectories.png", dpi=200)
+        fig.savefig(out / f"{self.exp}_trajectories.png", dpi=200)  # one figure per experiment
 
     def collect(self, *parts):
         """Runs under results/<exp>/<parts...>/seed_k for the configured seeds, keeping only this config's runs."""
@@ -316,7 +330,7 @@ class Runner:
                 if kind == "learned":
                     g = ref["generator_is"]
                     flag = "" if g["ess"] >= MIN_ESS else " (low ESS)"
-                    lines.append(f"| {sc['name']} | exact (generator IS, ESS {g['ess']:.0f}){flag} | {g['success']:.3f} | {g['constraint_error']:.3f} | "
+                    lines.append(f"| {sc['name']} | reference (generator IS, ESS {g['ess']:.0f}){flag} | {g['success']:.3f} | {g['constraint_error']:.3f} | "
                                  f"{g['residual_norm']:.2f} | {g['off_support']:.3f} | | | {' / '.join(f'{x:.2f}' for x in g['goal_freq'])} |")
                     pol = ref["policy_is"]
                     ess = [p["ess"] for p in pol]
@@ -325,9 +339,11 @@ class Runner:
                                  f"{' / '.join(f'{x:.2f}' for x in torch.tensor([p['goal_freq'] for p in pol]).mean(0))} |")
                 else:
                     g = ref["gmm_fit_exact"]
-                    lines.append(f"| {sc['name']} | exact (closed form) | {g['success']:.3f} | {g['constraint_error']:.3f} | "
-                                 f"{g['residual_norm']:.2f} | {g['off_support']:.3f} | {g['diversity']:.3f} | | {' / '.join(f'{x:.2f}' for x in g['goal_freq'])} |")
-                for name in self.cfg["methods"]:
+                    label = "exact (closed form)" if g.get("kind", "closed_form") == "closed_form" else f"reference (mixture IS, ESS {g['ess']:.0f})" + ("" if g["ess"] >= MIN_ESS else " (low ESS)")
+                    div = f"{g['diversity']:.3f}" if g.get("diversity") is not None else ""
+                    lines.append(f"| {sc['name']} | {label} | {g['success']:.3f} | {g['constraint_error']:.3f} | "
+                                 f"{g['residual_norm']:.2f} | {g['off_support']:.3f} | {div} | | {' / '.join(f'{x:.2f}' for x in g['goal_freq'])} |")
+                for name in (n for n in self.cfg["methods"] if self.applicable(n, sc)):
                     runs, nt = self.collect(kind, sc["name"], name)
                     notes += nt
                     if runs:
@@ -339,7 +355,7 @@ class Runner:
             methods = {"dps_zeta": ["dps"], "pigdm_sigma_scale": ["pigdm"]}.get(sweep, self.cfg["methods"])
             for sname in spec["scenarios"]:
                 for v in spec["values"]:
-                    for name in methods:
+                    for name in (n for n in methods if self.applicable(n, self.scen(sname))):
                         runs, nt = self.collect("sweeps", sweep, sname, f"{v:g}", name)
                         notes += nt
                         if runs:

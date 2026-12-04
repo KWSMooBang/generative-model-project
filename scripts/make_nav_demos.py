@@ -41,7 +41,8 @@ def main():
     for j, name in enumerate(cfg["task"]["goal_names"]):
         e = ref["endpoint"][ref["goal"] == j]
         stats["endpoint_std_from_origin"][name] = e.std(0).tolist()
-    save_json(stats, results_dir("nav_demos") / "stats.json")
+    suffix = "" if task.kind == "linear" else f"_{task.kind}"  # one figure / stats file per dynamics
+    save_json(stats, results_dir(f"nav_demos{suffix}") / "stats.json")
     print(stats)
 
     import matplotlib
@@ -56,11 +57,11 @@ def main():
         ax.plot(p[:, 0], p[:, 1], lw=0.5, alpha=0.4, color="#1f3f8f")
     ax.scatter(task.goals[:, 0], task.goals[:, 1], marker="x", color="#c0392b", zorder=3)
     ax.set_aspect("equal")
-    ax.set_title("demonstrations (300 of 10k)", fontsize=9)
+    ax.set_title(f"{task.kind} demonstrations (300 of {n // 1000}k)", fontsize=9)
     fig.tight_layout()
     out = ROOT / "paper" / "figures"
     out.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out / "nav_demos.png", dpi=200)
+    fig.savefig(out / f"nav_demos{suffix}.png", dpi=200)
     print(f"wrote {path}")
 
 

@@ -1,0 +1,21 @@
+# Nonlinear variant of the reaching task: unicycle dynamics (speed, turn rate), start heading up.
+# Same goals as configs/nav_task.yaml; demonstrations follow constant-curvature arcs to the goals.
+task:
+  dynamics: unicycle
+  horizon: 16
+  dt: 0.1
+  heading0: 1.5707963267948966
+  action_scale: [2.0, 2.0]     # (speed, turn rate) / action_scale
+  goals: [[-1.0, 1.0], [1.0, 1.0], [-1.0, 2.5], [1.0, 2.5]]   # near-left, near-right, far-left, far-right
+  goal_names: [near_left, near_right, far_left, far_right]
+  goal_weights: [0.25, 0.25, 0.25, 0.25]
+  start_box: [[-0.25, 0.25], [-0.25, 0.25]]
+  radial_std: 0.05             # relative arc-length error
+  angle_std: 0.06              # curvature error, scaled so the endpoint lateral error ~ angle_std * arc length
+  bend_std: 0.06               # zero-sum turn-rate bend amplitude (rad of heading)
+  step_std: 0.02               # per-step action noise
+
+demos:
+  n: 10000
+  seed: 0
+  path: data/nav/demos_unicycle.pt

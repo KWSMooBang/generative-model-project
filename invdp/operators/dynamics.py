@@ -27,26 +27,40 @@ class LinearIntegrator(MatrixOperator):
         super().__init__(torch.stack(rows), offset)
 
 
-class Unicycle(Operator):
-    """Nonlinear: state (px, py, heading), action (speed v, turn rate w) per step.
+def unicycle_positions(a: torch.Tensor, s0, dt: float, scale=(1.0, 1.0)) -> torch.Tensor:
+    """Positions after each step, (..., H, 2), for actions a (..., 2H) = (v, w) / scale per step.
 
-    heading_h = heading_0 + dt * sum_{j<h} w_j,   p_{h+1} = p_h + dt * v_h * (cos heading_h, sin heading_h)
+    heading_h = heading_0 + dt * sum_{j<h} w_j; the position step uses the midpoint heading
+    heading_h + dt * w_h / 2 (second-order accurate for arcs). s0 = (px, py, heading), shape (3,) or (n, 3).
+    """
+    H = a.shape[-1] // 2
+    a = a.reshape(*a.shape[:-1], H, 2)
+    v, w = a[..., 0] * scale[0], a[..., 1] * scale[1]
+    s0 = torch.as_tensor(s0, dtype=a.dtype, device=a.device)  # keep float64 starts exact
+    if s0.dim() == 2:  # one start per sample
+        px0, py0, h0 = s0[:, 0:1], s0[:, 1:2], s0[:, 2:3]
+    else:
+        px0, py0, h0 = s0[0], s0[1], s0[2]
+    heading = h0 + dt * (torch.cumsum(w, dim=-1) - 0.5 * w)
+    px = px0 + dt * torch.cumsum(v * torch.cos(heading), dim=-1)
+    py = py0 + dt * torch.cumsum(v * torch.sin(heading), dim=-1)
+    return torch.stack([px, py], dim=-1)
+
+
+class Unicycle(Operator):
+    """Nonlinear: state (px, py, heading), action (speed v, turn rate w) per step (see unicycle_positions).
+
     No pseudo-inverse, so projection does not apply.
     """
 
-    def __init__(self, horizon: int, dt: float, s0=(0.0, 0.0, 1.5707963267948966), times=None):
+    def __init__(self, horizon: int, dt: float, s0=(0.0, 0.0, 1.5707963267948966), times=None, action_scale=(1.0, 1.0)):
         self.horizon, self.dt = horizon, dt
         self.s0 = torch.as_tensor(s0, dtype=torch.float64)
+        self.scale = tuple(float(s) for s in action_scale)
         self.times = list(times) if times is not None else [horizon]
         self.in_dim, self.out_dim = 2 * horizon, 2 * len(self.times)
 
     def forward(self, x):
-        a = x.reshape(*x.shape[:-1], self.horizon, 2)
-        v, w = a[..., 0], a[..., 1]
-        s0 = self.s0.to(x)
-        heading = s0[2] + self.dt * (torch.cumsum(w, dim=-1) - w)
-        px = s0[0] + self.dt * torch.cumsum(v * torch.cos(heading), dim=-1)
-        py = s0[1] + self.dt * torch.cumsum(v * torch.sin(heading), dim=-1)
-        pos = torch.stack([px, py], dim=-1)  # (..., H, 2), index k-1 = after k steps
+        pos = unicycle_positions(x, self.s0, self.dt, self.scale)  # (..., H, 2), index k-1 = after k steps
         idx = torch.as_tensor([k - 1 for k in self.times], device=x.device)
         return pos.index_select(-2, idx).reshape(*x.shape[:-1], self.out_dim)

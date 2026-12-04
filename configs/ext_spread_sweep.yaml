@@ -1,24 +1,22 @@
-# TODO (extension stage): the extension hypothesis on analytic priors (pure approximation error).
-# Hypothesis: when goals differ in how spread out they are in measurement space, PiGDM and projection
-# over-select the more spread goal, with an error that grows with the spread ratio; DPS matches the exact
-# proportions only with a step size re-tuned for each ratio (its bias changes sign with zeta, see pilot_spread).
-# Reject if PiGDM/projection error stays within seed noise for ratios 1..6, or if one fixed zeta keeps
-# DPS within 0.03 at every ratio.
+# Goal-selection bias vs spread ratio, with an exact prior score (pure approximation error, linear measurement).
+# Two goals explain the measurement y = 1.5 on the horizontal axis: a tight goal (x-std tight_std) and a wide goal
+# (x-std tight_std * ratio). The exact posterior favors the tight goal more as the ratio grows.
+# Hypothesis: PiGDM and projection over-select the wide goal, increasingly with the ratio; DPS matches the exact
+# proportions only with a step size re-tuned per ratio.
+# Rejected if the PiGDM/projection excess at ratio 6 is within 2 seed std of the excess at ratio 1,
+# or if one fixed DPS step size keeps the mode-mass TV <= tolerance at every ratio.
 experiment: ext_spread_sweep
-status: todo
-
-base_prior:          # two goals that both explain the measurement, plus two distractors
-  weights: [0.25, 0.3, 0.25, 0.2]
+ratios: [1, 1.5, 2, 3, 4, 6]
+tight_std: 0.15
+prior:
+  weights: [0.25, 0.3, 0.25, 0.2]                 # upper-left, tight (upper-right), lower-left, wide (lower-right)
   means: [[-2.0, 1.5], [1.5, 1.5], [-2.0, -1.5], [1.5, -1.5]]
-  stds: [[0.5, 0.5], [0.3, 0.5], [0.5, 0.5], [0.3, 0.5]]
-sweep:
-  spread_ratio: [1, 1.5, 2, 3, 4, 6]   # x-std of the lower-right goal / x-std of the upper-right goal
-operators:
-  - {type: select, keep: [0]}          # linear
-  - {type: polar_x}                    # nonlinear 2-D map h(theta, d) = d * sin(theta), as in the pilot
-measurement: {y: [1.5], sigma_y: 0.3}
-methods:
-  - {name: dps, zeta_tuned_on: held_out_settings}
-  - {name: pigdm}
-  - {name: projection}
+  stds: [[0.5, 0.5], [null, 0.5], [0.5, 0.5], [null, 0.5]]   # null x-stds are set from tight_std and the ratio
+tight: 1
+wide: 3
+measurement: {keep: [0], y: [1.5], sigma_y: 0.3}
+sampler: {n_samples: 2000, n_steps: 200}
+exact: {n_samples: 200000, seed: 12345}
 seeds: [0, 1, 2, 3, 4]
+dps_zetas: [0.005, 0.01, 0.02, 0.05, 0.1, 0.2]
+tolerance: 0.03
