@@ -1,0 +1,40 @@
+# Extension: training-free goal and constraint conditioning of the reaching Diffusion Policy.
+# All scenarios start at o = start. Targets are "desired future states" (measurements y) of the
+# linear-integrator dynamics; sigma_y is the likelihood width the samplers use.
+experiment: ext_nav
+task_config: configs/nav_task.yaml
+policy_checkpoint: checkpoints/nav_policy_seed{seed}.pt
+seeds: [0, 1, 2, 3, 4]               # policy seed k is sampled with sampling seed k
+start: [0.0, 0.0]
+n_samples: 500
+n_steps: 50
+success_radius: 0.1                  # a constrained point counts as satisfied within this distance
+off_support_radius: 0.5              # endpoint farther than this from every demonstrated goal
+diversity_samples: 200
+reference: {n_generator: 400000, n_policy: 20000, n_gmm_fit: 200000, seed: 123}
+priors: [learned, gmm_fit]           # gmm_fit: per-goal Gaussian fit of the generator (exact Tweedie estimate)
+
+# DPS step size: chosen on held-out scenarios (success rate, then endpoint error), then frozen
+dps_tuning:
+  zetas: [0.01, 0.03, 0.1, 0.3, 1.0, 3.0]
+  scenarios:
+    - {name: tune_near_left, kind: endpoint, target: [-1.0, 1.0], sigma_y: 0.05}
+    - {name: tune_far_right, kind: endpoint, target: [1.0, 2.5], sigma_y: 0.05}
+
+methods: [unguided, dps, pigdm, projection]
+
+scenarios:
+  - {name: goal_near_right, group: in_distribution, kind: endpoint, target: [1.0, 1.0], sigma_y: 0.05}
+  - {name: goal_far_left, group: in_distribution, kind: endpoint, target: [-1.0, 2.5], sigma_y: 0.05}
+  - {name: goal_between, group: near_distribution, kind: endpoint, target: [0.0, 1.75], sigma_y: 0.05}
+  - {name: goal_shifted, group: near_distribution, kind: endpoint, target: [1.3, 1.3], sigma_y: 0.05}
+  - {name: goal_ood, group: out_of_distribution, kind: endpoint, target: [2.5, 0.0], sigma_y: 0.05}
+  - {name: x_only_right, group: partial_state, kind: endpoint_x, target: [1.0], sigma_y: 0.1}
+  - {name: waypoint_far_left, group: waypoint, kind: waypoint, waypoint: 8, target: [-0.5, 1.25], sigma_y: 0.05}
+  - {name: waypoint_and_goal, group: waypoint, kind: waypoint_endpoint, waypoint: 8, target: [0.39, 0.61, 1.0, 1.0], sigma_y: 0.05}
+
+sweeps:                              # learned prior only
+  dps_zeta: {scenarios: [goal_near_right, goal_between, x_only_right], values: [0.01, 0.03, 0.1, 0.3, 1.0, 3.0]}
+  pigdm_sigma_scale: {scenarios: [goal_near_right, goal_between, x_only_right], values: [0.25, 0.5, 1.0, 2.0, 4.0]}
+  noise: {scenarios: [goal_near_right, goal_far_left], values: [0.05, 0.1, 0.2]}   # y = target + N(0, s^2), sigma_y = s
+  steps: {scenarios: [goal_near_right, goal_between], values: [20, 50, 100]}

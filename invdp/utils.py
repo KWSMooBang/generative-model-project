@@ -34,6 +34,23 @@ def file_hash(path: str | Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]
 
 
+def combined_hash(*paths) -> str:
+    """One short hash over several input files (missing files count as 'missing')."""
+    h = hashlib.sha256()
+    for p in paths:
+        p = Path(p)
+        h.update(str(p.name).encode())
+        h.update(p.read_bytes() if p.exists() else b"missing")
+    return h.hexdigest()[:12]
+
+
+def sync(device) -> None:
+    """Wait for queued work on a CUDA device before reading a timer (no-op on CPU)."""
+    device = torch.device(device)
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+
+
 def source_hash() -> str:
     """Short content hash of the invdp package (identifies the code a run used, even uncommitted)."""
     h = hashlib.sha256()

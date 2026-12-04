@@ -30,3 +30,6 @@ paper/**/*.synctex.gz
 
 # Course material (lecture slides): kept locally, not redistributed
 paper/Project Spec.pdf
+
+# Run logs
+logs/

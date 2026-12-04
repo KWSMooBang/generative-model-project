@@ -1,18 +1,21 @@
-# TODO (reproduction stage, 12/3-12/9): MNIST inpainting and denoising with the three methods.
-# The lecture has no MNIST numbers, so this is a qualitative reproduction plus a bias measure:
-#   measurement residual ||y - A x||^2 averaged over test images vs (measured pixels) * sigma_y^2
-#   (holds only on average over generated observations, not for one fixed y;
-#    L15 prediction: DPS below it, projection at 0, PiGDM near it)
+# MNIST reproduction: the three L15 samplers (+ unguided) on two linear inverse problems.
+# The lecture and the original papers have no MNIST numbers, so this is a qualitative reproduction
+# plus bias measures. Normalized residual ||y - A x||^2 / (m sigma_y^2): a calibrated posterior gives
+# about 1 on average over test images; L15 predicts DPS and projection below it (they fit the noise).
+# Pixels are scaled to [-1, 1]; sigma_y is in that scale.
 experiment: repro_mnist
-status: todo
+checkpoint: checkpoints/mnist_unet.pt
+classifier: checkpoints/mnist_classifier.pt
+n_steps: 100
+batch: 500                  # samples per sampler call (memory bound for DPS / PiGDM backprop)
 
-prior: {type: learned, checkpoint: checkpoints/mnist_unet.pt, prediction: x0}
-tasks:
-  - {name: inpaint_top_half, operator: {type: mask_rows, keep_rows: [0, 13]}, sigma_y: 0.05}
-  - {name: denoise, operator: {type: identity}, sigma_y: 0.2}
-methods:
-  - {name: dps, zeta: [0.1, 1.0]}
-  - {name: pigdm}
-  - {name: projection}
+tune: {first: 0, count: 100, samples_per_image: 2, seed: 0}     # test-split images 0..99, DPS step size only
+test: {first: 100, count: 500, samples_per_image: 4}           # test-split images 100..599
 seeds: [0, 1, 2, 3, 4]
-metrics: [psnr, residual, diversity]
+
+tasks:
+  - {name: inpaint_bottom, mask: top_half, sigma_y: 0.05}      # observe the top 14 rows
+  - {name: denoise, mask: all, sigma_y: 0.2}
+
+dps_zetas: [0.003, 0.01, 0.03, 0.1, 0.3, 1.0]                  # chosen per task by tuning-set PSNR
+methods: [unguided, dps, pigdm, projection]

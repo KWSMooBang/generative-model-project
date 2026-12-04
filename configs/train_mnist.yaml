@@ -1,0 +1,13 @@
+# MNIST velocity network for the reproduction stage (L15 flow path).
+experiment: train_mnist
+seed: 0
+channels: 64
+mult: [1, 2, 2]
+dropout: 0.1
+batch_size: 256
+steps: 30000
+lr: 2.0e-4
+warmup: 500
+ema: 0.999
+log_every: 500
+checkpoint: checkpoints/mnist_unet.pt

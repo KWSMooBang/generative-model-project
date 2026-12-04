@@ -1,0 +1,19 @@
+# Multi-goal 2-D reaching task (extension). Goals share x = +-1 at a near (y = 1) and a far (y = 2.5) depth,
+# so measuring only the endpoint's x is ambiguous between a near and a far goal.
+task:
+  horizon: 16
+  dt: 0.1
+  action_scale: 2.0            # policy works on velocity / action_scale
+  goals: [[-1.0, 1.0], [1.0, 1.0], [-1.0, 2.5], [1.0, 2.5]]   # near-left, near-right, far-left, far-right
+  goal_names: [near_left, near_right, far_left, far_right]
+  goal_weights: [0.25, 0.25, 0.25, 0.25]
+  start_box: [[-0.25, 0.25], [-0.25, 0.25]]
+  radial_std: 0.05             # relative reach error  -> spread grows with distance
+  angle_std: 0.06              # heading error (rad)   -> spread grows with distance
+  bend_std: 0.1                # lateral bend amplitude, relative to distance (path diversity, endpoint unchanged)
+  step_std: 0.02               # per-step velocity noise
+
+demos:
+  n: 10000
+  seed: 0
+  path: data/nav/demos.pt

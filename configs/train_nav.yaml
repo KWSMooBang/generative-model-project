@@ -1,0 +1,13 @@
+# Diffusion Policy for the reaching task (no goal conditioning; conditioned on the start observation).
+experiment: train_nav
+demos: data/nav/demos.pt
+seeds: [0, 1, 2, 3, 4]
+dims: [64, 128, 256]
+emb: 128
+batch_size: 512
+steps: 20000
+lr: 3.0e-4
+weight_decay: 1.0e-6
+ema: 0.999
+log_every: 1000
+checkpoint: checkpoints/nav_policy_seed{seed}.pt
