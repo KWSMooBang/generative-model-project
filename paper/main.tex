@@ -21,170 +21,158 @@
 \maketitle
 
 \begin{abstract}
-Training-free posterior samplers turn a diffusion model trained only on clean data into a prior for any
-measurement. We reproduce the three approximations of Lecture~15 (DPS, \pigdm{} and range--null-space projection)
-on the lecture's two-dimensional mixture and on MNIST, and then use them to condition a goal-agnostic Diffusion
-Policy on desired future states, with the robot dynamics as the forward operator. On a synthetic multi-goal
-reaching task whose demonstration generator provides reference posteriors, guidance raises the success rate on
-demonstrated goals from 0.10 to 1.00 (DPS, projection) and 0.70 (\pigdm{}) without retraining. The lecture's biases
-reappear in the actions: DPS and projection reach undemonstrated goals by leaving the demonstrated behaviour, DPS collapses
-trajectory diversity under nonlinear unicycle dynamics, projection continues incoherently after a waypoint, and under an
-ambiguous constraint \pigdm{} and projection over-select the more spread goal by up to 0.22. Code: \repo.
+We reproduce the three training-free posterior samplers of Lecture~15 (DPS, \pigdm{} and range--null-space projection) on the
+lecture's 2-D mixture and on MNIST, and use them to condition a goal-agnostic Diffusion Policy on desired future states. On a synthetic reaching task with known reference posteriors, guidance raises success on
+demonstrated goals from 0.10 to 1.00 (DPS, projection) and 0.70 (\pigdm{}) without retraining. The lecture's biases reappear in the
+actions: DPS and projection reach undemonstrated goals by leaving the demonstrated behaviour, DPS collapses trajectory diversity under
+unicycle dynamics, projection continues incoherently after a waypoint, and \pigdm{} and projection over-select the more spread goal
+under ambiguous constraints by up to 0.22. Code: \repo.
 \end{abstract}
 
 \section{Introduction}
-A Diffusion Policy~\citep{chi2023diffusionpolicy} learns a distribution of action chunks from demonstrations. Asking
-it to reach a new goal, avoid a region or pass a waypoint normally means retraining or collecting goal-labelled data.
-The inverse-problem view of Lecture~15~\citep{chun2026lecture15} suggests another route: treat the frozen policy as the
-prior $p_\theta(A\mid o)$, the dynamics as the forward operator and the desired future state $y$ as a noisy
-measurement, and sample
+A Diffusion Policy~\citep{chi2023diffusionpolicy} learns a distribution of action chunks from demonstrations; reaching a new goal or
+passing a waypoint normally requires retraining. Lecture~15~\citep{chun2026lecture15} suggests treating the frozen policy as the prior,
+the dynamics as the forward operator and the desired future state $y$ as a noisy measurement:
 \begin{equation}
 p(A\mid o,y)\;\propto\;p_\theta(A\mid o)\,\exp\!\Big(-\tfrac{1}{2\sigma_y^2}\big\|y-M(F(o,A))\big\|^2\Big),
 \label{eq:post}
 \end{equation}
-where $F$ rolls the action chunk $A$ out from observation $o$ and $M$ selects the constrained state components.
-Unlike cost- or dynamics-guided planners and policies~\citep{janner2022diffuser,du2025dynaguide}, we ask how the lecture's
-three inverse-problem approximations behave when the unknown is an action chunk: we reproduce them, test whether they condition a
-pretrained policy on goals, partial states and waypoints, and measure where they deviate from the exact posterior, which our synthetic
-task makes available.
+where $F$ rolls out the action chunk $A$ from observation $o$ and $M$ selects the constrained state components. Unlike cost-guided
+diffusion planners~\citep{janner2022diffuser}, we ask how the lecture's three inverse-problem approximations behave on action chunks:
+we reproduce them, test whether they condition a pretrained policy on goals, partial states and waypoints, and measure their
+deviation from the exact posterior, which our synthetic task provides.
 
 \section{Background: three approximations of the posterior score}
-We follow the lecture's flow convention: $x_t=t\,x+(1-t)\,\epsilon$ with $t=0$ noise and $t=1$ data~\citep{lipman2023flow,liu2023rectified}.
-With the clean-data estimate $\hat x(x_t)=\mathbb{E}[x\mid x_t]$, the posterior estimate and the sampler are
+In the lecture's flow convention, $x_t=t\,x+(1-t)\,\epsilon$ ($t=0$ noise, $t=1$ data). With $\hat x(x_t)=\mathbb{E}[x\mid x_t]$,
 \begin{equation}
 \hat x_y=\hat x+\tfrac{(1-t)^2}{t}\,\nabla_{x_t}\log p_t(y\mid x_t),\qquad x\leftarrow x+(t_{k+1}-t_k)\,\tfrac{\hat x_y-x}{1-t_k},
 \end{equation}
 and the methods differ only in how they approximate the intractable $p(x\mid x_t)$ inside $p_t(y\mid x_t)$.
 \textbf{DPS}~\citep{chung2023dps} uses a point mass at $\hat x$ and, after each prior step, takes
 $x\leftarrow x-\zeta\nabla_x\|y-A\hat x\|^2$ with a tuned step size $\zeta$.
-\textbf{\pigdm{}}~\citep{song2023pigdm} uses $\mathcal N(\hat x,r_t^2I)$ with $r_t^2=(1-t)^2/(t^2+(1-t)^2)$, so
+\textbf{\pigdm{}}~\citep{song2023pigdm} uses $\mathcal N(\hat x,r_t^2I)$, $r_t^2=(1-t)^2/(t^2+(1-t)^2)$, so
 $p_t(y\mid x_t)\approx\mathcal N(y;A\hat x,r_t^2AA^\top+\sigma_y^2I)$; for nonlinear dynamics we linearize $M\circ F$ at $\hat x$.
-\textbf{Projection}~\citep{wang2023ddnm,kawar2022ddrm} overwrites the observed part, $\hat x_y=A^+y+(I-A^+A)\hat x$; it needs a
-pseudo-inverse and treats $y$ as noiseless. The lecture predicts that DPS is over-confident, \pigdm{} too wide for non-Gaussian priors,
-and projection blind to noise. One sampler serves all methods and both analytic priors (exact $\hat x$) and networks
-(velocity $v$, $\hat x=x_t+(1-t)v$).
+\textbf{Projection}~\citep{wang2023ddnm} overwrites the observed part, $\hat x_y=A^+y+(I-A^+A)\hat x$; it needs a pseudo-inverse and
+treats $y$ as noiseless. The lecture predicts that DPS is over-confident, \pigdm{} too wide for non-Gaussian priors, and projection
+blind to noise. One sampler serves all methods, with analytic priors (exact $\hat x$) or networks (velocity $v$, $\hat x=x_t+(1-t)v$).
 
 \section{Reproduction}
 \paragraph{Lecture 15, Fig.~1.}
-A 2-D Gaussian mixture with an exact prior score is observed only in its horizontal coordinate ($y=1.5$, $\sigma_y=0.3$).
-The mixture parameters and the DPS step size are not on the slides, so we built a mixture whose exact upper-mode mass is the
-lecture's 42\% \todo{rerun with the lecture's mixture and step size; update Table~\ref{tab:fig1}}.
-Table~\ref{tab:fig1} shows the lecture's fingerprints: DPS loses the upper mode when $\zeta$ is large, \pigdm{} keeps the mode
-weights, and projection pins $x$ to $y$; DPS and projection fit the noise (residual $\approx0$) while \pigdm{} stays too far from $y$.
-Unit tests check the lecture's closed forms (DPS overweighting factor~6 at $t=1/2$; \pigdm{} exact for a Gaussian prior).
+A 2-D Gaussian mixture with an exact prior score is observed only in its horizontal coordinate ($y=1.5$, $\sigma_y=0.3$). The slides
+omit the mixture parameters and DPS step size, so we built a mixture with the lecture's exact upper-mode mass of 42\%
+\todo{rerun with the lecture's settings; update Table~\ref{tab:fig1}}. Table~\ref{tab:fig1} shows the lecture's fingerprints: DPS
+loses the upper mode when $\zeta$ is large, \pigdm{} keeps the mode weights, projection pins $x$ to $y$, and DPS and projection fit the
+noise while \pigdm{} stays too far from $y$. Unit tests confirm the lecture's closed forms (e.g.\ DPS overweighting factor~6).
 
 \begin{table}[t]
 \centering\small\setlength{\tabcolsep}{4pt}
-\caption{Lecture~15, Fig.~1: mass of the upper mode (mean $\pm$ std over 5 seeds, 2{,}000 samples, 200 steps). Our mixture is a
-placeholder with the lecture's exact mass. Residual: mean $(y-x_1)^2/\sigma_y^2$; the exact posterior gives 0.91.}
+\caption{Lecture~15, Fig.~1: upper-mode mass (5 seeds, 2{,}000 samples, 200 steps) for a placeholder mixture with the lecture's exact
+mass. Residual: mean $(y-x_1)^2/\sigma_y^2$ (exact posterior: 0.91).}
 \label{tab:fig1}
 \input{tables/fig1.tex}
 \end{table}
 
 \paragraph{MNIST.}
-We trained a 4.7M-parameter UNet on the flow path (30k steps) and ran all samplers with 100 Euler steps on bottom-half
-inpainting ($\sigma_y=0.05$) and denoising ($\sigma_y=0.2$), on 500 test images $\times$ 4 draws $\times$ 5 seeds. DPS step sizes were
-chosen on 100 disjoint test images by PSNR ($\zeta=0.3$, $0.03$). The lecture and the original papers report no MNIST numbers
-(they use $256^2$ images), so we check each bias's direction with the residual $\|y-Ax\|^2/(m\sigma_y^2)$, which averages to 1 for
-a calibrated sampler. As predicted (Table~\ref{tab:mnist}), projection fits the noise exactly (for denoising it returns the input),
-DPS falls slightly below 1 and \pigdm{} above it. Projection also inpaints incoherently (class accuracy 0.54, Fig.~\ref{fig:mnist}),
-like the replacement method in~\citet{wu2023tds}; the gradient-based methods cost twice an unguided sample.
+A 4.7M-parameter UNet trained on the flow path guides 100-step sampling for bottom-half inpainting ($\sigma_y=0.05$) and denoising
+($\sigma_y=0.2$) on 500 test images $\times$ 4 draws $\times$ 5 seeds; DPS step sizes were tuned by PSNR on 100 disjoint images
+($\zeta=0.3$, $0.03$). With no published MNIST numbers to match, we check each bias's direction with the residual
+$\|y-Ax\|^2/(m\sigma_y^2)$, which averages to 1 for a calibrated sampler. As predicted (Table~\ref{tab:mnist}), projection fits the
+noise exactly (for denoising it returns the input), DPS falls slightly below 1 and \pigdm{} above it. Projection also inpaints
+incoherently (class accuracy 0.54, Fig.~\ref{fig:mnist}); the gradient-based methods cost twice an unguided sample.
 
 \begin{table}[t]
 \centering\small\setlength{\tabcolsep}{3.5pt}
-\caption{MNIST (mean $\pm$ std over 5 sampling seeds). Diversity: per-pixel std across the 4 draws of the unobserved half.
-Res.: $\|y-Ax\|^2/(m\sigma_y^2)$. ms: time per sample (denoising, batch 500).}
+\caption{MNIST (5 sampling seeds). Diversity: per-pixel std across 4 draws of the unobserved half. Res.: $\|y-Ax\|^2/(m\sigma_y^2)$.
+ms: time per sample (batch 500).}
 \label{tab:mnist}
 \input{tables/mnist.tex}
 \end{table}
 
 \begin{figure}[t]
-\centering\includegraphics[width=0.78\linewidth]{figures/fig_mnist.pdf}
-\caption{MNIST reconstructions (first sample of seed 0). Projection's bottom halves often belong to another digit.}
+\centering\includegraphics[width=0.68\linewidth]{figures/fig_mnist.pdf}
+\caption{MNIST samples (seed 0). Projection's bottom halves often belong to another digit.}
 \label{fig:mnist}
 \end{figure}
 
 \section{A Diffusion Policy as the prior}
-\paragraph{Task.}
-A point robot starts near the origin and reaches one of four goals, $(\pm1,1)$ (near) and $(\pm1,2.5)$ (far), with a 16-step action
-chunk. The demonstration generator follows a minimum-jerk speed profile to a noisy goal; radial and angular noise make far goals
-twice as spread (endpoint std 0.08 vs 0.16), and a zero-sum bend varies the path. With linear-integrator dynamics, actions are
-velocities and projection applies. In the unicycle variant, actions are speed and turn rate and demonstrations follow
-constant-curvature arcs from an upward heading; the dynamics are nonlinear and projection does not apply. For each dynamics we
-trained five 1D temporal-CNN Diffusion Policies~\citep{chi2023diffusionpolicy} on 10k demonstrations, conditioned on the start only;
-unguided, they reproduce the generator's goal frequencies (0.23--0.27) and spreads.
+\paragraph{Task and policies.}
+A point robot starts near the origin and reaches one of four goals, $(\pm1,1)$ (near) or $(\pm1,2.5)$ (far), with a 16-step action
+chunk. The demonstration generator follows a minimum-jerk speed profile to a noisy goal, so far goals are twice as spread (endpoint std
+0.08 vs 0.16), and a zero-sum bend varies the path. Actions are velocities of a linear integrator, or speed and turn rate of a unicycle
+following constant-curvature arcs (nonlinear; no projection). For each dynamics we trained five 1D temporal-CNN Diffusion
+Policies~\citep{chi2023diffusionpolicy} on 10k demonstrations, conditioned on the start only; unguided, they reproduce the generator's
+goal frequencies (0.23--0.27) and spreads.
 
-\paragraph{Constraints, references and protocol.}
-From the start $(0,0)$ we impose endpoint targets at demonstrated goals (``in'') and at three undemonstrated ones (between the goals,
-slightly outside a goal, far away; ``out''), all with $\sigma_y=0.05$, an $x$-only endpoint ($\sigma_y=0.1$) that a near and a far goal
-both satisfy, and a step-8 waypoint. Success: every constrained point within 0.1 of its target. References come from importance sampling
-the known generator (sampling the learned policy agrees within 0.01); for undemonstrated targets, where the effective sample size is
-1--40, we use the closed-form posterior of a per-goal Gaussian fit ($\dagger$). DPS uses $\zeta=1$ (tuned on two held-out goals);
-all runs use 50 Euler steps and 500 samples.
+\paragraph{Constraints and references.}
+From $(0,0)$ we impose endpoint targets at demonstrated goals (``in'') and at three undemonstrated ones (between goals, slightly
+outside one, far away; ``out''), all with $\sigma_y=0.05$, an $x$-only endpoint ($\sigma_y=0.1$) that a near and a far goal both
+satisfy, and a step-8 waypoint. Success: every constrained point within 0.1 of its target. References come from importance sampling the
+known generator (sampling the learned policy agrees within 0.01); for ``out'' targets, whose effective sample size is 1--40, we use the
+closed-form posterior of a per-goal Gaussian fit ($\dagger$). DPS uses $\zeta=1$ (tuned on two held-out goals); all runs use 50 steps and
+500 samples.
 
 \section{Results}
 \begin{table}[t]
 \centering\scriptsize\setlength{\tabcolsep}{2.6pt}
-\caption{Learned policies (mean $\pm$ std, 5 policy seeds). Succ.\ in/out: demonstrated/undemonstrated endpoint targets.
-Off-supp.: endpoint $>0.5$ from every demonstrated goal. Succ.\ noisy: success on the true goal when $y$ has noise std 0.2.
-Div./ref.: trajectory diversity over the reference's. Near share: near-goal choices under the $x$-only constraint. $\dagger$: Gaussian fit.}
+\caption{Learned policies (5 policy seeds). Succ.\ in/out: demonstrated/undemonstrated endpoint targets. Off-supp.: endpoint $>0.5$
+from every demonstrated goal. Succ.\ noisy: success on the true goal when $y$ has noise std 0.2. Div./ref.: trajectory diversity over the
+reference's. Near share: near-goal choices under the $x$-only constraint. $\dagger$: Gaussian fit.}
 \label{tab:ext}
 \input{tables/extension.tex}
 \end{table}
 
 \paragraph{Guidance conditions a frozen policy.}
-On demonstrated goals, all three methods raise success far above the unguided policy without retraining (Table~\ref{tab:ext}),
-supporting our hypothesis for both dynamics. \pigdm{} succeeds less often because it pulls less strongly toward $y$; shrinking its
-assumed $\sigma_y$ fourfold raises its success on the near-right goal from 0.73 to 0.96.
+On demonstrated goals all three methods raise success far above the unguided policy (Table~\ref{tab:ext}), supporting our hypothesis
+for both dynamics. \pigdm{} pulls less strongly toward $y$; shrinking its assumed $\sigma_y$ fourfold raises its near-right success from
+0.73 to 0.96.
 
 \paragraph{Success out of distribution is misleading.}
 DPS and projection reach every undemonstrated target, but two thirds of those endpoints lie far from any demonstrated goal, while the
-reference posterior reaches them only 9\% of the time: a policy prior that rules such endpoints out calls for a compromise, which \pigdm{}
-comes closest to. With the unicycle and the far target every method fails and DPS diverges, as $\zeta=3$ already does on the linear task.
+reference reaches such targets only 9\% of the time: the policy prior calls for a compromise, which \pigdm{} comes closest to. On the
+unicycle's far target every method fails and DPS diverges, as $\zeta=3$ already does on the linear task.
 
-\paragraph{The lecture's fingerprints, at the level of actions.}
-\emph{Noise}: when $y$ is itself noisy, DPS and projection follow the noise and their success on the true goal drops to 0.12,
-while \pigdm{}, which accounts for $\sigma_y$, keeps 0.37. \emph{Diversity}: DPS matches the reference spread under linear dynamics
-(0.87) but collapses to 0.23 of it under the unicycle, and \pigdm{} is twice too wide (2.40), i.e.\ over-confidence versus a too-wide
-Gaussian (Fig.~\ref{fig:traj}). \emph{Coherence}: with a waypoint only, projection fixes the first eight steps through $A^+$ but keeps the
-prior's remaining steps, so 51\% of its trajectories end away from every goal, the action-space analogue of its MNIST inpaintings.
-\emph{Cost}: DPS and \pigdm{} take 0.85\,ms per sample against 0.37\,ms unguided (linear, 50 steps), \pigdm{} 1.2--1.5\,ms on the
-unicycle (Jacobian); projection costs as much as unguided sampling.
+\paragraph{The lecture's fingerprints in actions.}
+\emph{Noise}: with a noisy $y$, DPS and projection follow the noise (success 0.12 on the true goal) while \pigdm{}, which uses
+$\sigma_y$, keeps 0.37. \emph{Diversity}: DPS matches the reference spread under linear dynamics (0.87) but collapses to 0.23 of it on
+the unicycle, where \pigdm{} is 2.4 times too wide (Fig.~\ref{fig:traj}). \emph{Coherence}: given a waypoint only, projection fixes the
+first eight steps through $A^+$ but keeps the prior's later steps, so 51\% of its trajectories end away from every goal, like its MNIST
+inpaintings. \emph{Cost}: DPS and \pigdm{} take 0.85\,ms per sample against 0.37\,ms unguided (\pigdm{} 1.2--1.5\,ms on the unicycle);
+projection costs as much as unguided sampling.
 
 \begin{figure}[t]
-\centering\includegraphics[width=0.76\linewidth]{figures/fig_trajectories.pdf}
-\caption{100 sampled trajectories (policy seed 0). Top: a waypoint (red dot) on the far-left path. DPS is coherent but narrow;
-projection fans out after the waypoint. Bottom: an $x$-only endpoint (red line) satisfied by the near and the far right goals; the
-reference picks the near goal 61\% of the time, DPS 93\% and \pigdm{} 53\%.}
+\centering\includegraphics[width=0.7\linewidth]{figures/fig_trajectories.pdf}
+\caption{100 trajectories (policy seed 0). Top: a waypoint (red) on the far-left path; DPS is coherent but narrow, projection fans out
+after it. Bottom: an $x$-only endpoint (red line); the reference picks the near goal 61\% of the time, DPS 93\%, \pigdm{} 53\%.}
 \label{fig:traj}
 \end{figure}
 
 \paragraph{Goal-selection bias under ambiguous constraints.}
-When two goals explain the measurement, the exact posterior favours the one whose demonstrations are tighter in measurement space.
-In an exact-score sweep (Fig.~\ref{fig:sweep}) we vary the ratio of the two goals' spreads from 1 to 6. The exact share of the wide
-goal falls from 0.40 to 0.19, but \pigdm{} (0.37$\to$0.35) and projection (0.43$\to$0.41) barely move: their excess on the wide goal
-grows from $-0.03$ to $+0.16$ and from $+0.03$ to $+0.22$ (seed std 0.01). DPS matches each ratio only with its own $\zeta$
-(0.005 to 0.05); no single $\zeta$ stays within 0.03 everywhere, as pre-registered. On the unicycle DPS errs the other way (0.93 vs 0.61).
+When two goals explain $y$, the exact posterior favours the one whose demonstrations are tighter in measurement space. Sweeping the
+spread ratio of two such goals from 1 to 6 with an exact score (Fig.~\ref{fig:sweep}), the exact share of the wide goal falls from 0.40
+to 0.19 while \pigdm{} (0.37$\to$0.35) and projection (0.43$\to$0.41) barely move: their excess grows from $-0.03$ to $+0.16$ and from
+$+0.03$ to $+0.22$ (seed std 0.01). DPS matches each ratio only with its own $\zeta$ (0.005 to 0.05); no single $\zeta$ stays within 0.03
+everywhere, as pre-registered. On the unicycle, DPS errs the other way (0.93 vs 0.61).
 
 \begin{figure}[t]
-\centering\includegraphics[width=0.72\linewidth]{figures/spread_sweep.pdf}
-\caption{Exact-score sweep over the spread ratio (5 seeds, error bars = std). Left: share of the wide goal. Right: DPS mode-mass
-error for each step size; dotted line: tolerance 0.03.}
+\centering\includegraphics[width=0.66\linewidth]{figures/spread_sweep.pdf}
+\caption{Exact-score sweep (5 seeds, std bars). Left: share of the wide goal. Right: DPS mode-mass error per step size (dotted: 0.03).}
 \label{fig:sweep}
 \end{figure}
 
 \section{Limitations and conclusion}
 The task is synthetic with one start and exact dynamics, which makes reference posteriors available; real policies add dynamics-model
-error. The Fig.~1 mixture is a placeholder. DPS was tuned for success, which rewards fitting the target exactly. Training-free posterior
-sampling does condition a frozen Diffusion Policy on goals and constraints, but each approximation carries its known bias into the robot's
-decisions: which goal it picks, how varied its motions are and whether it leaves the demonstrated behaviour. Everything ran in about
-2.2 GPU-hours on one RTX 4090 and is regenerated by the repository's commands.
+error, and the Fig.~1 mixture is a placeholder. DPS was tuned for success, which rewards fitting the target exactly. Training-free
+posterior sampling does condition a frozen Diffusion Policy on goals and constraints, but each approximation carries its known bias into
+the robot's choice of goal, the variety of its motions and whether it leaves the demonstrated behaviour. All runs took about 2.2 GPU-hours
+on one RTX 4090.
 
-\begin{ack}
-\textbf{AI use.} \todo{confirm} Claude Code (Anthropic) helped implement the code, run the experiments and draft this report;
-OpenAI Codex reviewed the code; ChatGPT assisted with the proposal. The author checked all results.
-\end{ack}
+\paragraph{AI use.} \todo{confirm} Claude Code (Anthropic) wrote the code, ran the experiments and drafted this report with its tables
+and figures; OpenAI Codex reviewed every code change and revised the proposal; ChatGPT reviewed the proposal. The author directed the
+work and checked all results.
 
+{\footnotesize
+\setlength{\bibsep}{0.5pt}
 \bibliographystyle{plainnat}
 \bibliography{references}
+}
 \end{document}
